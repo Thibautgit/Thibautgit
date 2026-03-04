@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% block title %}Sources — Job Tracker{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Job Sources</h1>
+    <p class="subtitle">Enable sources and trigger scrapes. Active sources are scraped every 6 hours automatically.</p>
+  </div>
+</div>
+
+{% if request.query_params.get('scraped') %}
+<div class="alert alert-success">Scrape started in background! Check the dashboard in a moment.</div>
+{% endif %}
+
+<!-- Existing sources -->
+<div class="source-list">
+  {% for source in sources %}
+  <div class="source-card {% if source.is_active %}is-active{% endif %}">
+    <div class="source-card-header">
+      <div>
+        <span class="source-badge source-{{ source.type }}">{{ source.type }}</span>
+        <strong>{{ source.name }}</strong>
+      </div>
+      <div class="source-actions">
+        <form method="post" action="/sources/{{ source.id }}/toggle" style="display:inline">
+          <button type="submit" class="btn {% if source.is_active %}btn-outline{% else %}btn-primary{% endif %} btn-sm">
+            {% if source.is_active %}Disable{% else %}Enable{% endif %}
+          </button>
+        </form>
+        {% if source.is_active %}
+        <form method="post" action="/sources/{{ source.id }}/scrape" style="display:inline">
+          <button type="submit" class="btn btn-ghost btn-sm">⟳ Scrape</button>
+        </form>
+        {% endif %}
+        <form method="post" action="/sources/{{ source.id }}/delete" style="display:inline"
+          onsubmit="return confirm('Delete this source?')">
+          <button type="submit" class="btn btn-danger btn-sm">✕</button>
+        </form>
+      </div>
+    </div>
+    <div class="source-meta">
+      {% if source.base_url %}<code class="source-url">{{ source.base_url[:80] }}</code>{% endif %}
+      <span class="source-scraped">
+        {% if source.last_scraped %}Last scraped: {{ source.last_scraped.strftime("%b %d, %H:%M") }}{% else %}Never scraped{% endif %}
+      </span>
+    </div>
+    {% if source.type == "custom" and source.css_selectors and source.css_selectors != '{}' %}
+    <details class="source-selectors">
+      <summary>CSS Selectors</summary>
+      <pre>{{ source.css_selectors }}</pre>
+    </details>
+    {% endif %}
+  </div>
+  {% endfor %}
+</div>
+
+<!-- Add new source -->
+<div class="card mt-4">
+  <h2>Add New Source</h2>
+  <form method="post" action="/sources" class="form-grid">
+    <div class="form-group">
+      <label>Name</label>
+      <input type="text" name="name" placeholder="My Company Careers" required class="input" />
+    </div>
+
+    <div class="form-group">
+      <label>Type</label>
+      <select name="type" class="input" onchange="toggleCustomFields(this.value)">
+        <option value="hackernews">Hacker News</option>
+        <option value="linkedin">LinkedIn</option>
+        <option value="indeed">Indeed</option>
+        <option value="glassdoor">Glassdoor</option>
+        <option value="custom">Custom URL</option>
+      </select>
+    </div>
+
+    <div class="form-group full-width" id="url-group" style="display:none">
+      <label>URL</label>
+      <input type="url" name="base_url" placeholder="https://careers.example.com/jobs" class="input" />
+    </div>
+
+    <div class="form-group full-width" id="selectors-group" style="display:none">
+      <label>CSS Selectors (JSON, optional)</label>
+      <textarea name="css_selectors" rows="4" class="input" placeholder='{"card": "div.job-card", "title": "h2.title", "company": "span.company", "link": "a.apply-link"}'>{}</textarea>
+      <small>Optional — if left as {}, the scraper will extract all links matching your keywords.</small>
+    </div>
+
+    <div class="form-group">
+      <label class="toggle-label">
+        <input type="checkbox" name="is_active" />
+        Enable immediately
+      </label>
+    </div>
+
+    <div class="form-group full-width">
+      <button type="submit" class="btn btn-primary">Add Source</button>
+    </div>
+  </form>
+</div>
+
+<script>
+function toggleCustomFields(type) {
+  const urlGroup = document.getElementById('url-group');
+  const selGroup = document.getElementById('selectors-group');
+  if (type === 'custom') {
+    urlGroup.style.display = '';
+    selGroup.style.display = '';
+  } else {
+    urlGroup.style.display = 'none';
+    selGroup.style.display = 'none';
+  }
+}
+</script>
+{% endblock %}

@@ -1,0 +1,134 @@
+{% extends "base.html" %}
+{% block title %}Search Profiles — Job Tracker{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Search Profiles</h1>
+    <p class="subtitle">
+      The active profile defines which keywords and location are used when scraping.
+      Only one profile can be active at a time.
+    </p>
+  </div>
+</div>
+
+<!-- Existing profiles -->
+{% if profiles %}
+<div class="profile-list">
+  {% for profile in profiles %}
+  <div class="card profile-card {% if profile.is_active %}is-active{% endif %}">
+    <div class="profile-card-header">
+      <div>
+        {% if profile.is_active %}<span class="badge badge-active">★ Active</span>{% endif %}
+        <strong>{{ profile.name }}</strong>
+      </div>
+      <div class="profile-actions">
+        {% if not profile.is_active %}
+        <form method="post" action="/profiles/{{ profile.id }}/activate" style="display:inline">
+          <button type="submit" class="btn btn-primary btn-sm">Set Active</button>
+        </form>
+        {% endif %}
+        <button class="btn btn-outline btn-sm" onclick="toggleEdit({{ profile.id }})">Edit</button>
+        <form method="post" action="/profiles/{{ profile.id }}/delete" style="display:inline"
+          onsubmit="return confirm('Delete this profile?')">
+          <button type="submit" class="btn btn-danger btn-sm">✕</button>
+        </form>
+      </div>
+    </div>
+
+    <div class="profile-details">
+      <span><strong>Keywords:</strong> {{ profile.keywords or "—" }}</span>
+      <span><strong>Location:</strong> {{ profile.location or "Any" }}</span>
+      <span><strong>Remote only:</strong> {{ "Yes" if profile.remote_only else "No" }}</span>
+      <span><strong>Max age:</strong> {{ profile.max_days_old }} days</span>
+    </div>
+
+    <!-- Inline edit form -->
+    <div id="edit-{{ profile.id }}" style="display:none" class="edit-form">
+      <form method="post" action="/profiles/{{ profile.id }}/update" class="form-grid">
+        <div class="form-group">
+          <label>Name</label>
+          <input type="text" name="name" value="{{ profile.name }}" required class="input" />
+        </div>
+        <div class="form-group">
+          <label>Keywords (comma-separated)</label>
+          <input type="text" name="keywords" value="{{ profile.keywords }}" class="input"
+            placeholder="Product Manager, PM, ML PM" />
+        </div>
+        <div class="form-group">
+          <label>Location</label>
+          <input type="text" name="location" value="{{ profile.location }}" class="input"
+            placeholder="San Francisco, New York…" />
+        </div>
+        <div class="form-group">
+          <label>Max days old</label>
+          <input type="number" name="max_days_old" value="{{ profile.max_days_old }}" min="1" max="90" class="input" />
+        </div>
+        <div class="form-group">
+          <label class="toggle-label">
+            <input type="checkbox" name="remote_only" {% if profile.remote_only %}checked{% endif %} />
+            Remote only
+          </label>
+        </div>
+        <div class="form-group full-width">
+          <button type="submit" class="btn btn-primary">Save Changes</button>
+          <button type="button" class="btn btn-outline" onclick="toggleEdit({{ profile.id }})">Cancel</button>
+        </div>
+      </form>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="empty-state">
+  <div class="empty-icon">🎯</div>
+  <h3>No search profiles yet</h3>
+  <p>Create one below to start tracking relevant jobs.</p>
+</div>
+{% endif %}
+
+<!-- Add profile -->
+<div class="card mt-4">
+  <h2>New Search Profile</h2>
+  <form method="post" action="/profiles" class="form-grid">
+    <div class="form-group">
+      <label>Profile Name</label>
+      <input type="text" name="name" placeholder="PM Remote USA" required class="input" />
+    </div>
+    <div class="form-group">
+      <label>Keywords (comma-separated)</label>
+      <input type="text" name="keywords" placeholder="Product Manager, ML PM, Head of Product" class="input" />
+    </div>
+    <div class="form-group">
+      <label>Location</label>
+      <input type="text" name="location" placeholder="San Francisco, New York, London…" class="input" />
+    </div>
+    <div class="form-group">
+      <label>Max days old</label>
+      <input type="number" name="max_days_old" value="30" min="1" max="90" class="input" />
+    </div>
+    <div class="form-group">
+      <label class="toggle-label">
+        <input type="checkbox" name="remote_only" />
+        Remote only
+      </label>
+    </div>
+    <div class="form-group">
+      <label class="toggle-label">
+        <input type="checkbox" name="is_active" />
+        Set as active profile
+      </label>
+    </div>
+    <div class="form-group full-width">
+      <button type="submit" class="btn btn-primary">Create Profile</button>
+    </div>
+  </form>
+</div>
+
+<script>
+function toggleEdit(id) {
+  const el = document.getElementById('edit-' + id);
+  el.style.display = el.style.display === 'none' ? '' : 'none';
+}
+</script>
+{% endblock %}

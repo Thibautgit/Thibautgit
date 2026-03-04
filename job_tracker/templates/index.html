@@ -1,0 +1,134 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — Job Tracker{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Job Feed</h1>
+    <p class="subtitle">
+      <span class="badge badge-new">{{ new_count }} new</span>
+      &nbsp;{{ total_count }} total jobs tracked
+    </p>
+  </div>
+  <div class="header-actions">
+    {% if new_count > 0 %}
+    <button class="btn btn-outline" onclick="markAllSeen()">✓ Mark all seen</button>
+    {% endif %}
+  </div>
+</div>
+
+<!-- Filter bar -->
+<form method="get" action="/" class="filter-bar">
+  <input
+    type="text"
+    name="search"
+    placeholder="Search title, company, description…"
+    value="{{ filters.search }}"
+    class="filter-input"
+  />
+
+  <select name="source" class="filter-select">
+    <option value="">All sources</option>
+    {% for s in ["hackernews", "linkedin", "indeed", "glassdoor", "custom"] %}
+    <option value="{{ s }}" {% if filters.source == s %}selected{% endif %}>
+      {{ s | capitalize }}
+    </option>
+    {% endfor %}
+  </select>
+
+  <select name="days" class="filter-select">
+    <option value="">Any date</option>
+    <option value="1" {% if filters.days == "1" %}selected{% endif %}>Last 24h</option>
+    <option value="7" {% if filters.days == "7" %}selected{% endif %}>Last 7 days</option>
+    <option value="30" {% if filters.days == "30" %}selected{% endif %}>Last 30 days</option>
+  </select>
+
+  <label class="toggle-label">
+    <input type="checkbox" name="remote" value="1" {% if filters.remote == "1" %}checked{% endif %} onchange="this.form.submit()" />
+    Remote only
+  </label>
+
+  <label class="toggle-label">
+    <input type="checkbox" name="saved" value="1" {% if filters.saved == "1" %}checked{% endif %} onchange="this.form.submit()" />
+    Saved
+  </label>
+
+  {% if profiles %}
+  <select name="profile_id" class="filter-select" onchange="this.form.submit()">
+    <option value="">All profiles</option>
+    {% for p in profiles %}
+    <option value="{{ p.id }}" {% if filters.profile_id == p.id|string %}selected{% elif active_profile and active_profile.id == p.id and not filters.profile_id %}selected{% endif %}>
+      {{ p.name }}{% if p.is_active %} ★{% endif %}
+    </option>
+    {% endfor %}
+  </select>
+  {% endif %}
+
+  <button type="submit" class="btn btn-primary">Filter</button>
+  <a href="/" class="btn btn-outline">Reset</a>
+</form>
+
+<!-- Job list -->
+{% if jobs %}
+<div class="job-list" id="job-list">
+  {% for job in jobs %}
+  <div class="job-card {% if job.is_new %}is-new{% endif %} {% if job.is_saved %}is-saved{% endif %}" id="job-{{ job.id }}">
+    <div class="job-card-header">
+      <div class="job-meta-left">
+        {% if job.is_new %}
+        <span class="badge badge-new">New</span>
+        {% endif %}
+        <span class="source-badge source-{{ job.source }}">{{ job.source }}</span>
+      </div>
+      <div class="job-date">
+        {% if job.posted_date %}
+          {{ job.posted_date.strftime("%b %d") }}
+        {% else %}
+          scraped {{ job.scraped_at.strftime("%b %d") }}
+        {% endif %}
+      </div>
+    </div>
+
+    <h2 class="job-title">
+      <a href="{{ job.url }}" target="_blank" rel="noopener" onclick="markSeen({{ job.id }})">
+        {{ job.title }}
+      </a>
+    </h2>
+
+    <div class="job-details">
+      {% if job.company %}<span class="company">🏢 {{ job.company }}</span>{% endif %}
+      {% if job.location %}<span class="location">📍 {{ job.location }}</span>{% endif %}
+    </div>
+
+    {% if job.description %}
+    <p class="job-description">{{ job.description[:250] }}{% if job.description|length > 250 %}…{% endif %}</p>
+    {% endif %}
+
+    <div class="job-actions">
+      <a href="{{ job.url }}" target="_blank" rel="noopener" class="btn btn-primary btn-sm" onclick="markSeen({{ job.id }})">
+        Open ↗
+      </a>
+      <button
+        class="btn btn-outline btn-sm save-btn {% if job.is_saved %}saved{% endif %}"
+        onclick="toggleSave({{ job.id }}, this)"
+      >
+        {% if job.is_saved %}★ Saved{% else %}☆ Save{% endif %}
+      </button>
+      <button class="btn btn-ghost btn-sm" onclick="dismissJob({{ job.id }})">✕ Dismiss</button>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="empty-state">
+  <div class="empty-icon">🔍</div>
+  <h3>No jobs found</h3>
+  <p>
+    {% if filters.search or filters.source or filters.remote or filters.saved %}
+      Try adjusting your filters, or
+    {% endif %}
+    go to <a href="/sources">Sources</a> to enable sources and click <strong>Scrape Now</strong>.
+  </p>
+</div>
+{% endif %}
+{% endblock %}
